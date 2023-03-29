@@ -33,16 +33,19 @@ def loadMask(hierarchy, pngFile, className) {
     def cal = new Calibration()
     cal.xOrigin = -x/downsample
     cal.yOrigin = -y/downsample
-    def roi = IJTools.convertToROI(roiIJ, cal, downsample,plane)
-    
-    // Create & return the object
-    //fatAnnot = new PathAnnotationObject(roi, getPathClass(className))
-    //def detectionPath = PathObjects.createDetectionObject(roi)
-    //detectionPath.setPathClass(getPathClass(className))
-    //addObject(detectionPath)
 
-    def maskPath = new PathDetectionObject(roi, getPathClass(className))
-    hierarchy.addPathObject(maskPath, true)
+    if (roiIJ != null) {
+        def roi = IJTools.convertToROI(roiIJ, cal, downsample,plane)
+        
+        // Create & return the object
+        //fatAnnot = new PathAnnotationObject(roi, getPathClass(className))
+        //def detectionPath = PathObjects.createDetectionObject(roi)
+        //detectionPath.setPathClass(getPathClass(className))
+        //addObject(detectionPath)
+    
+        def maskPath = new PathDetectionObject(roi, getPathClass(className))
+        hierarchy.addObject(maskPath, true)
+    }
 }
 
 import qupath.lib.objects.PathObjects
@@ -81,7 +84,7 @@ for (int crop=0; crop < xCoords_crop.size(); crop++) {
     def roi = ROIs.createPolygonROI(xCoords_crop[crop] as double[], yCoords_crop[crop] as double[], plane)
     def annotation = PathObjects.createAnnotationObject(roi)
     //addObject(annotation)
-    imageData.getHierarchy().addPathObject(annotation, true)
+    imageData.getHierarchy().addObject(annotation, true)
 
     for (vessel=0; vessel < xCoords_vessel[crop].size(); vessel++) {
         //example for creating a vessel ROI and setting a classification
@@ -89,7 +92,7 @@ for (int crop=0; crop < xCoords_crop.size(); crop++) {
         def roi_vessel = ROIs.createPolygonROI(xCoords_vessel[crop][vessel] as double[], yCoords_vessel[crop][vessel] as double[], plane)
         // Create & new annotation & add it to the object hierarchy
         def vessel = new PathDetectionObject(roi_vessel, classes[(int) classes_index[crop][vessel]-1])
-        imageData.getHierarchy().addPathObject(vessel, false)
+        imageData.getHierarchy().addObject(vessel, false)
 
         //def detection_vessel = PathObjects.createDetectionObject(roi_vessel)
         //addObject(detection_vessel, false)
