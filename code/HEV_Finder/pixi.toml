@@ -1,0 +1,33 @@
+# Environment for running HEV Finder without the GUI (run_hevfinder.py) and
+# the HEV-filter. Versions follow requirements.txt. PySimpleGUI 4.30.0, used by
+# the GUI (DeepImageClassifier.py), is no longer available on PyPI.
+#
+#   pixi run hevfinder <slide.qptiff> <output_folder> [allCCL21|random|all|annot]
+#   pixi run hevfilter <results_folder>
+
+[workspace]
+name = "hev-finder"
+channels = ["conda-forge"]
+platforms = ["win-64"]
+
+[dependencies]
+python = "3.8.*"
+geos = "*"
+
+[pypi-dependencies]
+imagecodecs = "==2020.5.30"
+imageio = "==2.9.0"
+pillow = "==8.0.0"
+scikit-image = "==0.17.2"
+scikit-learn = "==0.24.0"
+scipy = "==1.5.3"
+shapely = "==1.7.1"
+tensorflow = "==2.3.1"
+protobuf = "==3.20.3"
+tifffile = "==2020.10.1"
+xmltodict = "==0.12.0"
+pycocotools-windows = "*"
+
+[tasks]
+hevfinder = "python run_hevfinder.py"
+hevfilter = "python ../scripts/filter_vessels.py"
