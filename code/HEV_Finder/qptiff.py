@@ -69,24 +69,33 @@ class QPtiff():
         imageBlue = gaussian(imageBlue, sigma=3)
         #imageio.imsave("log1.png", imageBlue)
         thresh = threshold_otsu(imageBlue)
-        #imageBlue[imageBlue < thresh] = 0
-        #imageBlue[imageBlue >= thresh] = 255
-        
-        #imageio.imsave("log.png", imageBlue)
+        thresh_area = 0.8
         bigw,bigh = 1920,911
-        w,h = int(bigw*imageBlue.shape[1]/globalShape[1]),int(bigh*imageBlue.shape[0]/globalShape[0])
-        bboxes = [
-            (randrange(imageBlue.shape[1]-w),randrange(imageBlue.shape[0]-w),w,h) for i in range(1000)
-        ]
-        bboxes = [
-            (x,y,w,h) for (x,y,w,h) in bboxes if len(np.where(imageBlue[y:y+h,x:x+w] > thresh)[0]) > 0.8*w*h
-        ]
-        intensities = [
-            np.median(imageBlue[y:y+h,x:x+w]) for (x,y,w,h) in bboxes
-        ]
-        max_keep = 0
+        while True:
+            #imageBlue[imageBlue < thresh] = 0
+            #imageBlue[imageBlue >= thresh] = 255
+            
+            #imageio.imsave("log.png", imageBlue)
+            w,h = int(bigw*imageBlue.shape[1]/globalShape[1]),int(bigh*imageBlue.shape[0]/globalShape[0])
+            bboxes = [
+                (randrange(imageBlue.shape[1]-w),randrange(imageBlue.shape[0]-h),w,h) for i in range(1000)
+            ]
+            bboxes = [
+                (x,y,w,h) for (x,y,w,h) in bboxes if len(np.where(imageBlue[y:y+h,x:x+w] > thresh)[0]) > thresh_area*w*h
+            ]
+            if len(bboxes) < 4:
+                print (f"No CCL21 area found with threshold = {thresh}. Will try now with lower threshold.")
+                thresh *= 0.9
+                thresh_area *= 0.7
+            else:
+                break
+        #intensities = [
+        #    np.median(imageBlue[y:y+h,x:x+w]) for (x,y,w,h) in bboxes
+        #]
+        max_keep = -1
         sortedIndices = list(range(len(bboxes)))#np.argsort(intensities)
-        for tries in range(100):
+        print ("Number of bboxes:", len(bboxes))
+        for _ in range(100):
             keep = [1]*len(bboxes)
             shuffle(sortedIndices)
             for i in range(len(sortedIndices)):
@@ -196,8 +205,8 @@ class QPtiff():
             
 
         ## EXTRACT CCL21
-        if CCL21Mask:
-            print ("   * Extracting CCL21 mask")
+        if CCL21Mask or fatMask:
+            print ("   * Extracting blue")
             image_blue = imgArray[4,:,:].astype(np.int16) - 0.5*imgArray[1,:,:].astype(np.int16)
             image_blue[image_blue <= 0] = 0
             image_blue = image_blue.astype(np.uint8)
@@ -208,6 +217,10 @@ class QPtiff():
             image_blue = image_blue.astype('bool')
             remove_small_holes(image_blue, 1000000, in_place=True)
             image_blue = image_blue.astype(np.uint8)*255
+            
+        ## EXTRACT CCL21
+        if CCL21Mask:
+            print ("   * Extracting CCL21 mask")
             
             image_CCL21 = imgArray[4,:,:].astype(np.int16)# - 0.5*imgArray[1,:,:].astype(np.int16)
             image_CCL21[image_CCL21 <= 0] = 0
@@ -222,6 +235,7 @@ class QPtiff():
             outVariance = outVariance.astype(np.uint8)
             
             outVariance = gaussian(outVariance, sigma=2)*255.
+            imageio.imsave('{output}/mask_CCL21_grayscale.png'.format(output=self.outputDir, filename=os.path.basename(self.qpPath)), outVariance)
             
             #outVariance = apply_hysteresis_threshold(outVariance, 30, 80)
             outVariance = apply_hysteresis_threshold(outVariance, 50, 80)
@@ -295,20 +309,23 @@ class QPtiff():
                     if (len(angles) > 0):
                         total += float(np.sum(angles))/len(angles)
                 return total
-                
             for prop in props:
+                if prop.area > 2500:
+                    for coordinates in prop.coords:                
+                        allChannels[coordinates[0], coordinates[1]] = 0
+                    continue
                 #print (prop.intensity_image.sum(), prop.area, prop.intensity_image.sum() / prop.area)
                 #print (prop.perimeter**2 / (4 * 3.14 * prop.area))
                 opened1 = binary_opening(prop.image,disk(1))
-                opened = binary_opening(prop.image,disk(4))
+                opened = binary_opening(prop.image,disk(6))
                 if perimeter(opened) != 0:
                     diff_perim = perimeter(opened1) / perimeter(opened)
                 else:
-                    diff_perim = 1.
-
+                    diff_perim = 10.
+                
                 #curv = get_curvature (prop.filled_image)
                 #print (diff_perim)
-                if diff_perim > 1.2:#0.65:
+                if diff_perim > 1.5:#0.65:
                 #p2a = (prop.perimeter**2 / (4 * 3.14 * prop.area))
                 #if p2a > 2:
                     for coordinates in prop.coords:                
@@ -334,25 +351,38 @@ class QPtiff():
         os.makedirs(self.outputDir, exist_ok=True)
         
         print ("Loading qptiff file", self.qpPath)
+        tiff_axes = None
         with tifffile.TiffFile(self.qpPath, is_ome=False) as tif:
+            # Extract channel names and colors
             xRes = 10000*tif.pages[0].tags["XResolution"].value[1] / tif.pages[0].tags["XResolution"].value[0]
             yRes = 10000*tif.pages[0].tags["YResolution"].value[1] / tif.pages[0].tags["YResolution"].value[0]
             xPos = 10000*tif.pages[0].tags["XPosition"].value[0] / tif.pages[0].tags["XPosition"].value[1]
             yPos = 10000*tif.pages[0].tags["YPosition"].value[0] / tif.pages[1].tags["YPosition"].value[1]
-            
-            maskXRes = 10000*tif.series[0].levels[3][0].tags["XResolution"].value[1] / tif.series[0].levels[3][0].tags["XResolution"].value[0]
-            maskYRes = 10000*tif.series[0].levels[3][0].tags["YResolution"].value[1] / tif.series[0].levels[3][0].tags["YResolution"].value[0]
+            print ("Resolution: {0}x{1} microns".format(xRes, yRes))
+            # Compute the masks on the pyramid level downsampled 8x from full
+            # resolution: filterVessel.py and filter_vessels.py read the masks
+            # at that scale (MASK_SCALE = 8).
+            fullWidth = tif.series[0].levels[0].shape[-1]
+            layerIndex = min(
+                range(len(tif.series[0].levels)),
+                key=lambda i: abs(fullWidth / tif.series[0].levels[i].shape[-1] - 8)
+            )
+            print ("Mask pyramid level:", layerIndex, tif.series[0].levels[layerIndex].shape)
 
-            self.extract_masks(tif.series[0].levels[3].asarray(),(maskXRes+maskYRes)/2.,CCL21Mask, fatMask, metastasisMask)
+            maskXRes = 10000*tif.series[0].levels[layerIndex][0].tags["XResolution"].value[1] / tif.series[0].levels[layerIndex][0].tags["XResolution"].value[0]
+            maskYRes = 10000*tif.series[0].levels[layerIndex][0].tags["YResolution"].value[1] / tif.series[0].levels[layerIndex][0].tags["YResolution"].value[0]
+
+            self.extract_masks(tif.series[0].levels[layerIndex].asarray(),(maskXRes+maskYRes)/2.,CCL21Mask, fatMask, metastasisMask)
             
             image = tif.series[0]
             image = image.asarray()
 
-            thumbArray = self.toRGB(tif.series[0].levels[3].asarray())
+            thumbArray = self.toRGB(tif.series[0].levels[layerIndex].asarray())
             image_thumb = Image.fromarray(thumbArray)
             if len(self.bounds) == 0:
                 image_blue = thumbArray[:,:,2].astype(np.int16) - 0.5*thumbArray[:,:,1].astype(np.int16)
                 image_blue[image_blue <= 0] = 0
+                image_blue[image_blue >= 60] = 0
                 image_blue = image_blue.astype(np.uint8)
                 if extractMethod == "allCCL21":
                     self.getBoundsFromCCL21(image.shape[1:])
@@ -371,7 +401,7 @@ class QPtiff():
                 if index+1 not in whitelist:
                     continue
             path_rgb = '{index}.png'.format(index=index+1)
-            #path_ann = '{index}.tiff'.format(index=index+1)
+            path_ann = '{index}.tiff'.format(index=index+1)
             if mode == IN_MM:
                 x, y, w, h = int((x-xPos)/xRes), int((y-yPos)/yRes), int(w/xRes), int(h/yRes)
             else:
@@ -407,6 +437,21 @@ class QPtiff():
                 imageio.imsave(self.outputDir+"/"+path_rgb, image_rgb)
             except:
                 print ("Impossible to save annotation {0}".format(index+1))
+                del self.annotationsDict[-1]
+            try:
+                #tifffile.imsave(self.outputDir+"/"+path_ann, image_ann)
+                from tifffile.tifffile import transpose_axes
+                # Reshape shape image_ann CYX to TZCYXS
+                image_ann = transpose_axes(image_ann, 'CYX', 'TZCYXS')
+                with tifffile.TiffWriter(self.outputDir+"/"+path_ann) as tif:
+                    tif.save(image_ann, metadata={
+                        'Channel': {'Name': ["DAPI (C1)", "Opal 570 (C2)", "Opal 690 (C3)", "Opal 620 (C4)", "Opal 520 (C5)"]}
+                    })
+            except:
+                print ("Impossible to save annotation {0}".format(index+1))
+                # Print error
+                import traceback
+                traceback.print_exc()
                 del self.annotationsDict[-1]
             
 
