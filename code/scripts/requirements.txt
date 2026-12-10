@@ -1,0 +1,7 @@
+# HEV-filter (filter_vessels.py). Tested with Python 3.8.
+# scikit-image 0.17.2 reproduces the published vessel areas and signal sums.
+# Newer scikit-image versions rasterise the vessel outlines slightly
+# differently (about 1% larger areas), which can change a few flagged vessels.
+numpy==1.21.6
+pillow==10.4.0
+scikit-image==0.17.2
