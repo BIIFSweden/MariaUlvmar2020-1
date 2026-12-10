@@ -4,3 +4,20 @@ imagecodecs/
 __pycache__
 .ipynb_checkpoints
 Output
+
+# Editor settings
+.vscode/
+
+# Trained Mask R-CNN weights and training logs (too large for git)
+code/maskrcnn_vessels/logs/
+
+# HEV Finder model folder (holds the trained weights in logs/)
+code/HEV_Finder/maskrcnn_vessels/
+
+# Local test images and results
+Example_filtering/
+CCL21 tests/
+*.qptiff
+
+# pixi environments
+.pixi/
