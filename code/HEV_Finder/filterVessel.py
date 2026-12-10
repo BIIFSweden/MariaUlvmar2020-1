@@ -59,8 +59,11 @@ def removeSmallVessels(jsonDescriptionVessels, sizeMin):
         for vesselIndex in range(nbVessels):
             xvessel = jsonDescriptionVessels["xCoords_vessel"][indexAnnot][vesselIndex]
             yvessel = jsonDescriptionVessels["yCoords_vessel"][indexAnnot][vesselIndex]
-            p1 = Polygon(zip(xvessel,yvessel))
-            area = p1.area
+            try:
+                p1 = Polygon(zip(xvessel,yvessel))
+                area = p1.area
+            except:
+                area = 0
             if area<sizeMin:
                 continue
             for key in ["xCoords_vessel","yCoords_vessel","classes","scores"]:
@@ -69,9 +72,12 @@ def removeSmallVessels(jsonDescriptionVessels, sizeMin):
     return newJsonDescriptionVessels
 
 def vesselOverlap (x1, y1, x2, y2):
-    p1 = Polygon(zip(x1,y1))
-    p2 = Polygon(zip(x2,y2))
-    return p1.intersects(p2)
+    try:
+        p1 = Polygon(zip(x1,y1))
+        p2 = Polygon(zip(x2,y2))
+        return p1.intersects(p2)
+    except:
+        return False
 
 def removeOverlapVessels(jsonDescriptionVessels):
     newJsonDescriptionVessels = copy.deepcopy(jsonDescriptionVessels)

@@ -64,9 +64,12 @@ class MainWindow ():
         
         try:
             processedFiles = self.window.Element('_TREE_').SelectedRows #self.load_folder ()
-            
+            model_dir = os.path.dirname(os.path.abspath(__file__)) + "/maskrcnn_vessels/logs/"
+            #dir_names = next(os.walk(model_dir))[1]
+            #print (model_dir, dir_names)
             print ("Importing Tensorflow module.")
-            from maskrcnn_vessels import vessel
+            sys.path.append("./maskrcnn_vessels/samples/")
+            import vessel
             import tensorflow as tf
             tf.get_logger().setLevel('ERROR')
             if self.values["-RGBImages-"]:
@@ -76,7 +79,7 @@ class MainWindow ():
                 self.window['progbar'].update_bar(max_prog/2)
                 vessel.detect_images(
                     cocoFilename, 
-                    model_dir=os.path.dirname(os.path.abspath(__file__)) + "/maskrcnn_vessels/logs/",
+                    model_dir=model_dir,
                     render_qupath_ROIs = False,
                     render_ImageJ_ROIs = self.values["-ImagesToImageJ-"],
                     render_RGB_labels = self.values["-ImagesToRGB-"]
@@ -91,7 +94,7 @@ class MainWindow ():
                 elif self.values["-qptiff_annotations_random-"]:
                     extractMethod = "random"
                 elif self.values["-qptiff_annotations_all_CCL21-"]:
-                    extractMethod = "all_CCL21"
+                    extractMethod = "allCCL21"
                     self.values["-CCL21Mask-"] = True
                 for qptiffIndex, qptiffFile in enumerate(processedFiles):
                     max_prog = (qptiffIndex+1) * max_prog/len(processedFiles)
